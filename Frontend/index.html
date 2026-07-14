@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Resume Analyzer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+  body {
+    background: #0f0f13;
+    color: #eaeaea;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+  }
+  header { text-align: center; margin-bottom: 24px; }
+  header h1 { font-size: 22px; font-weight: 600; }
+  header p { font-size: 13px; color: #999; margin-top: 4px; }
+
+  .container {
+    width: 100%;
+    max-width: 700px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 220px;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid #2a2a32;
+    background: #1a1a20;
+    color: #eaeaea;
+    font-size: 14px;
+    resize: vertical;
+    outline: none;
+    font-family: inherit;
+  }
+  textarea:focus { border-color: #4f46e5; }
+
+  #analyze-btn {
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    background: #4f46e5;
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #analyze-btn:disabled { background: #333; cursor: not-allowed; }
+  #analyze-btn:hover:not(:disabled) { background: #4338ca; }
+
+  #result {
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .card {
+    background: #1a1a20;
+    border: 1px solid #2a2a32;
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .card h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #999;
+    margin-bottom: 8px;
+  }
+  .card p { font-size: 14px; line-height: 1.5; }
+  .tag-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag {
+    background: #26263a;
+    color: #b3b3ff;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 13px;
+  }
+  ul { padding-left: 18px; font-size: 14px; line-height: 1.6; }
+
+  #error-msg {
+    display: none;
+    color: #ff8080;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  #loading {
+    display: none;
+    text-align: center;
+    color: #999;
+    font-size: 13px;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📄 AI Resume Analyzer</h1>
+  <p>Paste your resume text below to get instant AI feedback</p>
+</header>
+
+<div class="container">
+  <textarea id="resume-input" placeholder="Paste your resume text here..."></textarea>
+  <button id="analyze-btn">Analyze Resume</button>
+
+  <div id="loading">Analyzing your resume...</div>
+  <div id="error-msg"></div>
+
+  <div id="result">
+    <div class="card">
+      <h3>Summary</h3>
+      <p id="summary-text"></p>
+    </div>
+    <div class="card">
+      <h3>Skills</h3>
+      <div class="tag-list" id="skills-list"></div>
+    </div>
+    <div class="card">
+      <h3>Strengths</h3>
+      <ul id="strengths-list"></ul>
+    </div>
+    <div class="card">
+      <h3>Areas to Improve</h3>
+      <ul id="improvements-list"></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Change this to your deployed backend URL
+  const API_URL = "https://ai-resume-analyzer-hv2w.onrender.com/analyze-resume";
+
+  const resumeInput = document.getElementById("resume-input");
+  const analyzeBtn = document.getElementById("analyze-btn");
+  const loading = document.getElementById("loading");
+  const errorMsg = document.getElementById("error-msg");
+  const resultDiv = document.getElementById("result");
+
+  const summaryText = document.getElementById("summary-text");
+  const skillsList = document.getElementById("skills-list");
+  const strengthsList = document.getElementById("strengths-list");
+  const improvementsList = document.getElementById("improvements-list");
+
+  function clearResult() {
+    resultDiv.style.display = "none";
+    errorMsg.style.display = "none";
+    summaryText.textContent = "";
+    skillsList.innerHTML = "";
+    strengthsList.innerHTML = "";
+    improvementsList.innerHTML = "";
+  }
+
+  function renderList(container, items) {
+    items.forEach(item => {
+      const li = document.createElement("li");
+      li.textContent = item;
+      container.appendChild(li);
+    });
+  }
+
+  function renderTags(container, items) {
+    items.forEach(item => {
+      const span = document.createElement("span");
+      span.className = "tag";
+      span.textContent = item;
+      container.appendChild(span);
+    });
+  }
+
+  async function analyzeResume() {
+    const text = resumeInput.value.trim();
+    if (!text) return;
+
+    clearResult();
+    loading.style.display = "block";
+    analyzeBtn.disabled = true;
+
+    try {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resume_text: text })
+      });
+
+      if (!response.ok) throw new Error("Request failed");
+
+      const data = await response.json();
+
+      summaryText.textContent = data.summary;
+      renderTags(skillsList, data.skills);
+      renderList(strengthsList, data.strengths);
+      renderList(improvementsList, data.improvements);
+
+      resultDiv.style.display = "flex";
+
+    } catch (err) {
+      errorMsg.textContent = "Something went wrong. Please try again.";
+      errorMsg.style.display = "block";
+    } finally {
+      loading.style.display = "none";
+      analyzeBtn.disabled = false;
+    }
+  }
+
+  analyzeBtn.addEventListener("click", analyzeResume);
+</script>
+
+</body>
+</html>
